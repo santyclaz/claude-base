@@ -60,15 +60,20 @@ RUN VERSION=$(if [ "$HERDR_VERSION" = "latest" ]; \
 
 ARG USERNAME=eng-user
 RUN adduser $USERNAME
+USER $USERNAME
+
+# Mount target for the `devcontainer-volume-*` volume in `devcontainer.json`
+# - volumes aren't mounted during `docker build`, so the dir must be created in the image
+# - when an empty named volume is first mounted here, docker copies this content (incl. ownership) into it
+ENV DEVCONTAINER_VOLUME_DIR=/home/${USERNAME}/devcontainer-volume
+RUN mkdir -p ${DEVCONTAINER_VOLUME_DIR} \
+	&& chown -R ${USERNAME} ${DEVCONTAINER_VOLUME_DIR}
 
 # For persisting bash history
-RUN SNIPPET="export PROMPT_COMMAND='history -a' && export HISTFILE=/cmdhistory/.bash_history" \
-	&& mkdir /cmdhistory \
-	&& touch /cmdhistory/.bash_history \
-	&& chown -R $USERNAME /cmdhistory \
+RUN SNIPPET="export PROMPT_COMMAND='history -a' && export HISTFILE=${DEVCONTAINER_VOLUME_DIR}/cmdhistory/.bash_history" \
+	&& mkdir ${DEVCONTAINER_VOLUME_DIR}/cmdhistory \
+	&& touch ${DEVCONTAINER_VOLUME_DIR}/cmdhistory/.bash_history \
 	&& echo "$SNIPPET" >> "/home/$USERNAME/.bashrc"
-
-USER $USERNAME
 
 # Placeholder symlink to support switching between volume vs. mounted config directory
 # - need to create `.claude-tmp` (i.e. can't just create a dangling symlink) before installing claude

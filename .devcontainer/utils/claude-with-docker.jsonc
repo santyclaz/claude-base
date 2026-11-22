@@ -1,7 +1,7 @@
 // nono profile
 // https://nono.sh/docs/cli/features/profile-authoring
 {
-  "extends": "claude-code",
+  "extends": "nolabs-ai/claude",
   "meta": {
     "name": "claude-with-docker",
     "description": "Profile that needs docker access including plugins (not tested with rootless docker)"

@@ -16,26 +16,50 @@ so containers launched inside the workspace run on their own isolated daemon.
 Per-user overrides live in `.devcontainer/.env`. All values are optional; changes take effect on
 the next container **rebuild**.
 
-| Variable                  | Default               | Effect                                                                                                                                                                                                     |
-| ------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TZ`                      | `America/Los_Angeles` | Container timezone.                                                                                                                                                                                        |
-| `CLAUDE_CODE_VERSION`     | `latest`              | Claude Code version to install during image build.                                                                                                                                                         |
-| `NONO_VERSION`            | `latest`              | nono CLI version to install during image build.                                                                                                                                                            |
-| `NONO_CLAUDE_PACK_VERSION`| `latest`              | nono claude pack version to install during image build.                                                                                                                                                    |
-| `CLAUDE_CONFIG_MOUNT_DIR` | _(empty)_             | Host path to bind-mount as the container's Claude config directory. When set, overrides the default named-volume persistence — see below.                                                                  |
-| `BUILD_SCRIPTS`           | _(empty)_             | Space-separated list of installers from `build-scripts/` to run during image build (`.sh` suffix optional). Available: `install-bun`, `install-node`. Example: `BUILD_SCRIPTS="install-bun install-node"`. |
+| Variable                       | Default               | Effect                                                                                                                                                                                                     |
+| ------------------------------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TZ`                           | `America/Los_Angeles` | Container timezone.                                                                                                                                                                                        |
+| `CLAUDE_CODE_VERSION`          | `latest`              | Claude Code version to install during image build.                                                                                                                                                         |
+| `NONO_VERSION`                 | `latest`              | nono CLI version to install during image build.                                                                                                                                                            |
+| `NONO_CLAUDE_PACK_VERSION`     | `latest`              | nono claude pack version to install during image build.                                                                                                                                                    |
+| `CLAUDE_CONFIG_MOUNT_DIR`      | _(empty)_             | Host path to bind-mount as the container's Claude config directory. When set, overrides the default named-volume persistence — see below.                                                                  |
+| `HERDR_CONFIG_FILE_MOUNT_PATH` | _(empty)_             | Host path to a herdr `config.toml` file to bind-mount into the container. When set, overrides the default named-volume persistence — see below.                                                            |
+| `BUILD_SCRIPTS`                | _(empty)_             | Space-separated list of installers from `build-scripts/` to run during image build (`.sh` suffix optional). Available: `install-bun`, `install-node`. Example: `BUILD_SCRIPTS="install-bun install-node"`. |
 
-### Claude config persistence
+### Persistence
 
-Inside the container, `~/.claude` is a symlink that resolves at container start to one of two
-targets, depending on whether `CLAUDE_CONFIG_MOUNT_DIR` is set:
+A single named Docker volume, `devcontainer-volume-${devcontainerId}`, is mounted at
+`~/devcontainer-volume` and holds state that should survive container rebuilds:
 
-- **Named Docker volume** _(default)_ — `~/.claude` → `~/.claude-volume`. The volume survives
-  container rebuilds but is lost if explicitly pruned (e.g. `docker volume prune`).
+- `cmdhistory/.bash_history` — bash command history.
+- `.claude/` — Claude config, unless `CLAUDE_CONFIG_MOUNT_DIR` is set.
+- `herdr/config.toml` — herdr config, unless `HERDR_CONFIG_FILE_MOUNT_PATH` is set.
+
+The volume survives container rebuilds but is lost if explicitly pruned (e.g.
+`docker volume prune`).
+
+#### Claude config
+
+Inside the container, `~/.claude` is a symlink that resolves at container start (in
+`utils/post-start.sh`) to one of two targets, depending on whether `CLAUDE_CONFIG_MOUNT_DIR` is set:
+
+- **Named Docker volume** _(default)_ — `~/.claude` → `~/devcontainer-volume/.claude`.
 - **Host bind-mount** — set `CLAUDE_CONFIG_MOUNT_DIR` in `.env` to a host path (e.g.
   `CLAUDE_CONFIG_MOUNT_DIR=~/.claude`) and `~/.claude` → `~/.claude-mount`, which is bind-mounted
   from that host path. Useful for sharing your host's Claude config (auth, settings, history) into
   the container.
+
+#### herdr config
+
+Likewise, `~/.config/herdr/config.toml` is a symlink that resolves at container start to one of
+two targets, depending on whether `HERDR_CONFIG_FILE_MOUNT_PATH` is set:
+
+- **Named Docker volume** _(default)_ — `~/.config/herdr/config.toml` →
+  `~/devcontainer-volume/herdr/config.toml` (created empty if missing).
+- **Host bind-mount** — set `HERDR_CONFIG_FILE_MOUNT_PATH` in `.env` to a host file path (e.g.
+  `HERDR_CONFIG_FILE_MOUNT_PATH=~/.config/herdr/config.toml`) and `~/.config/herdr/config.toml` →
+  `~/.config/herdr/config.mount.toml`, which is bind-mounted from that host file. Only the config
+  file is shared; herdr's logs/state stay in the container's `~/.config/herdr/`.
 
 ## nono security sandbox
 
@@ -65,7 +89,7 @@ policies at runtime. The `claude` command is aliased to:
   > the very next `claude` invocation. Because the trusted copy only updates on rebuild, treat edits
   > to `.devcontainer/nono-sandbox.env` like any other sandbox-policy change (same scrutiny as
   > `utils/claude-with-docker.jsonc`) — review the diff carefully *before* rebuilding.
-- **`claude-with-docker` profile** — extends the built-in `claude-code` nono pack with additional
+- **`claude-with-docker` profile** — extends the `nolabs-ai/claude` nono pack with additional
   access needed for Docker operations (`$HOME/.docker`, Docker CLI plugin paths). The profile lives
   at `utils/claude-with-docker.jsonc`; edit it to adjust what Claude Code can access. Note that the
   profile explicitly **denies** `/vscode/vscode-server/bin` to prevent the VS Code IDE integration
@@ -140,10 +164,11 @@ sysctl net.ipv6.conf.all.disable_ipv6
 # Expected: net.ipv6.conf.all.disable_ipv6 = 1
 ```
 
-### Claude config lost after rebuild
+### Claude config / history lost after rebuild
 
-Config is stored in a named Docker volume. If the volume was deleted (e.g. via `docker volume prune`),
-you'll need to re-authenticate with `claude`. To see which volume is mounted:
+Config and command history are stored in the `devcontainer-volume-${devcontainerId}` named Docker
+volume. If the volume was deleted (e.g. via `docker volume prune`), you'll need to re-authenticate
+with `claude`. To see which volume is mounted:
 
 ```sh
 docker inspect <container-name> --format '{{json .Mounts}}'

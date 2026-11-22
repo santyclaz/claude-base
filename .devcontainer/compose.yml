@@ -10,6 +10,7 @@ services:
     environment:
       TZ: "${TZ:-America/Los_Angeles}"
       CLAUDE_CONFIG_MOUNT_DIR:
+      HERDR_CONFIG_FILE_MOUNT_PATH:
     # workaround for oauth callback bug
     # https://github.com/anthropics/claude-code/issues/9376#issuecomment-3977483593
     sysctls:
@@ -17,5 +18,5 @@ services:
     volumes:
       - ..:/workspace:cached
       - ${CLAUDE_CONFIG_MOUNT_DIR:-/dev/null}:/home/eng-user/.claude-mount
-      - ${HERDR_CONFIG_PATH:-/dev/null}:/home/eng-user/.config/herdr/config.toml
+      - ${HERDR_CONFIG_FILE_MOUNT_PATH:-/dev/null}:/home/eng-user/.config/herdr/config.mount.toml
     command: sleep infinity

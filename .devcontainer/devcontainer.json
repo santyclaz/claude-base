@@ -53,11 +53,8 @@
 	},
 
 	"mounts": [
-		// Volume to preserve command history
-		"source=cmdhistory-${devcontainerId},target=/cmdhistory,type=volume",
-		// Volume to preserve user-scope config
-		// Comment this out to use claude config from own local machine as defined by `compose.claude.yml`
-		"source=claude-config-${devcontainerId},target=/home/eng-user/.claude-volume,type=volume"
+		// Volume to preserve things like command history across containers
+		"source=devcontainer-volume-${devcontainerId},target=/home/eng-user/devcontainer-volume,type=volume"
 	],
 	"containerEnv": {
 		// Workaround to prevent needing to reauth on container rebuild
