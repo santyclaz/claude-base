@@ -7,6 +7,8 @@ services:
         CLAUDE_CODE_VERSION: "${CLAUDE_CODE_VERSION:-latest}"
         NONO_VERSION: "${NONO_VERSION:-latest}"
         NONO_CLAUDE_PACK_VERSION: "${NONO_CLAUDE_PACK_VERSION:-latest}"
+    mem_limit: ${MEM_LIMIT:-4g}
+    memswap_limit: ${MEM_LIMIT:-4g}
     environment:
       TZ: "${TZ:-America/Los_Angeles}"
       CLAUDE_CONFIG_MOUNT_DIR:
